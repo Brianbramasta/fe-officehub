@@ -11,7 +11,7 @@ export default function AppRoutes() {
     <Routes>
       {/* Public auth routes (di luar dashboard chrome) */}
       <Route path="/" element={<OfficeHubPage />} />
-      <Route path="/officehub" element={<OfficeHubPage />} />
+      <Route path="/officehub/*" element={<OfficeHubPage />} />
 
       {/* Protected routes: cek auth dulu, baru mount dashboard chrome (AppLayout) */}
       <Route element={<ProtectedOutlet />}>

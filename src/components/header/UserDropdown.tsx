@@ -3,13 +3,12 @@ import { DropdownItem } from '../ui/dropdown/DropdownItem';
 import { Dropdown } from '../ui/dropdown/Dropdown';
 import { clearAllFilterPersistence } from '@/stores/filterStore';
 import { env } from '@/config/env';
-import { UseAuth } from '@/features/auth';
 
 const isDev = env.appEnv === 'dev';
 
 export default function UserDropdown() {
   const [isOpen, setIsOpen] = useState(false);
-  const { user, logout } = UseAuth();
+  const user = { name: 'Admin', email: 'admin@officehub.id' };
 
   function toggleDropdown() {
     setIsOpen(!isOpen);
@@ -21,7 +20,9 @@ export default function UserDropdown() {
 
   function handleLogout() {
     clearAllFilterPersistence();
-    logout();
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    window.location.assign('/');
   }
 
   return (

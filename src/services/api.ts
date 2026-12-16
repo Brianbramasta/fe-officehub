@@ -44,6 +44,7 @@ class ApiService {
       timeout: 30000,
       headers: {
         'Content-Type': 'application/json',
+        Accept: 'application/json',
         // hapus header ini jika tidak diperlukan
         'ngrok-skip-browser-warning': 'true',
       },
@@ -94,11 +95,14 @@ class ApiService {
               this.setToken(newToken);
               originalRequest.headers.Authorization = `Bearer ${newToken}`;
               return this.instance(originalRequest);
+            } else if (this.getToken()) {
+              this.removeTokens();
+              this.redirectToLogin();
             }
           } catch (refreshError) {
             // Jika refresh gagal, logout user
             this.removeTokens();
-            window.location.href = '/signin';
+            this.redirectToLogin();
             return Promise.reject(refreshError);
           }
         }
@@ -140,6 +144,12 @@ class ApiService {
     return localStorage.getItem('refresh_token');
   }
 
+  private redirectToLogin(): void {
+    window.location.href = window.location.pathname.startsWith('/officehub')
+      ? '/officehub/login'
+      : '/signin';
+  }
+
   public setToken(token: string): void {
     localStorage.setItem('access_token', token);
   }
@@ -173,6 +183,11 @@ class ApiService {
     const response = await this.instance.post(url, data, config);
     const showNotification = config?.showNotification !== false; // default true
     handleApiSuccess(response.data, showNotification);
+    return response.data;
+  }
+
+  public async postRaw<T>(url: string, data?: unknown): Promise<T> {
+    const response = await this.instance.post<T>(url, data);
     return response.data;
   }
 

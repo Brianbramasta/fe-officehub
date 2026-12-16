@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Announcement, AnnouncementCategory } from '../../domain/entities/Announcement';
-import { manageAnnouncementUseCase } from '../../di/AnnouncementContainer';
+import {
+  manageAnnouncementUseCase,
+  officeHubAuthService,
+} from '../../di/AnnouncementContainer';
 import { useAnnouncements } from './useAnnouncements';
 import { useOfficeHubStore } from '../store/useOfficeHubStore';
 
@@ -15,8 +18,11 @@ export function useOfficeHubController() {
   const officeHubStore = useOfficeHubStore();
   const [view, setView] = useState<OfficeHubView>('home');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
-  const [loginError, setLoginError] = useState(false);
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(
+    () => Boolean(localStorage.getItem('access_token')),
+  );
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
@@ -141,28 +147,51 @@ export function useOfficeHubController() {
     await announcementsQuery.refresh();
   };
 
-  const handleLogin = (event: FormEvent<HTMLFormElement>) => {
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    if (
-      data.get('email') === 'admin@officehub.id' &&
-      data.get('password') === 'admin123'
-    ) {
+    setIsLoggingIn(true);
+    setLoginError(null);
+
+    try {
+      await officeHubAuthService.login(
+        String(data.get('email') ?? ''),
+        String(data.get('password') ?? ''),
+      );
       setIsAdminLoggedIn(true);
-      setLoginError(false);
       setView('admin');
       navigate('/officehub/admin');
       showToast('Berhasil masuk sebagai Admin');
-    } else {
-      setLoginError(true);
+    } catch (error) {
+      const apiError = error as {
+        meta?: { status?: number; message?: string };
+      };
+      setLoginError(
+        apiError.meta?.status === 422
+          ? 'Email atau kata sandi tidak sesuai. Silakan periksa kembali.'
+          : apiError.meta?.message ??
+              'Login gagal. Periksa koneksi dan coba lagi.',
+      );
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    let logoutFailed = false;
+    try {
+      await officeHubAuthService.logout();
+    } catch {
+      logoutFailed = true;
+    }
     setIsAdminLoggedIn(false);
     setView('home');
     navigate('/officehub');
-    showToast('Anda telah keluar dari mode Admin');
+    showToast(
+      logoutFailed
+        ? 'Token lokal dihapus, tetapi server gagal dihubungi saat logout'
+        : 'Anda telah keluar dari mode Admin',
+    );
   };
 
   const toggleAdminView = () => {
@@ -208,6 +237,7 @@ export function useOfficeHubController() {
     view,
     isAdminLoggedIn,
     loginError,
+    isLoggingIn,
     formOpen,
     editingId,
     deleteId,
